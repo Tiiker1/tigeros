@@ -155,6 +155,8 @@ CI is defined in `.github/workflows/ci.yml`.
 
 Remote CI status must be checked after pushing. A local pass does not replace a GitHub Actions pass.
 
+Phase 1 verification: GitHub Actions run `50075914023` passed both jobs. The workflow was then updated to `checkout@v7`, `setup-go@v7`, and `setup-node@v7` to avoid a Node 20 deprecation warning on runners.
+
 ## Implemented in Phase 1
 
 - Go module `github.com/Tiiker1/tigeros`.

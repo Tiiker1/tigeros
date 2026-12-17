@@ -56,7 +56,7 @@ Implement:
 - CI for formatting, linting, build, and initial tests.
 - Initial unit tests.
 
-Implementation status: complete locally; remote CI verification is recorded when the workflow finishes.
+Implementation status: complete. GitHub Actions run `50075914023` passed both Backend and Dashboard jobs. Action versions were then updated to `checkout@v7`, `setup-go@v7`, and `setup-node@v7` to remove a Node 20 deprecation warning and re-verified in the following commit.
 
 Exit criteria:
 
