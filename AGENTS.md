@@ -28,9 +28,9 @@ Do not assume a file or feature does not exist. Inspect the repository first.
 
 Work in the current roadmap phase. Do not implement future phases early unless explicitly requested.
 
-Current phase: **Phase 1 — development foundation**.
+Current phase: **Phase 2 — backend foundation**.
 
-Phase 1 deliverables are the Go module, basic commands, dashboard toolchain, local development configuration, structured logging, health endpoints, CI, linting, and initial tests. Do not implement authentication, database models, agent operations, runtime integration, installer logic, or full dashboard features during Phase 1.
+Phase 1 is complete. Phase 2 delivers the API server, PostgreSQL connection, versioned migrations, core models, centralized error handling, OpenAPI baseline, and API/database integration tests. Do not implement authentication, agent operations, runtime integration, installer logic, or full dashboard features during Phase 2 unless a later phase explicitly requires them.
 
 ## Engineering rules
 

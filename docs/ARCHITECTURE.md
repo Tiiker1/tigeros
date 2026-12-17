@@ -1,6 +1,6 @@
 # TigerOS Architecture
 
-> Status: Phase 1 baseline. This document defines intended architecture and records current implementation status.
+> Status: Phase 2 baseline. This document defines intended architecture and records current implementation status.
 
 Current implementation status: the API binary exposes only `/healthz` and `/readyz`; the agent and CLI binaries are explicit not-implemented stubs; the dashboard displays real API health; no database, authentication, runtime, storage, networking, installer, or distributed functionality exists yet.
 

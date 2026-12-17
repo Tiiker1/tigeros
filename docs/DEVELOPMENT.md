@@ -1,12 +1,12 @@
 # TigerOS Development
 
-> Status: Phase 1 — development foundation.
+> Status: Phase 1 complete; Phase 2 — backend foundation is next.
 
 ## Working rules
 
 Read `AGENTS.md` before making changes. Work only in the current roadmap phase unless explicitly instructed otherwise.
 
-Current phase: Phase 1 development foundation. Do not add authentication, database models, agent operations, runtime integration, installer logic, or full dashboard features yet.
+Current phase: Phase 2 backend foundation. Phase 1 tooling and verification remain valid. Do not add authentication, agent operations, runtime integration, installer logic, or full dashboard features yet.
 
 ## Pinned toolchain
 
@@ -155,7 +155,7 @@ CI is defined in `.github/workflows/ci.yml`.
 
 Remote CI status must be checked after pushing. A local pass does not replace a GitHub Actions pass.
 
-Phase 1 verification: GitHub Actions run `50075914023` passed both jobs. The workflow was then updated to `checkout@v7`, `setup-go@v7`, and `setup-node@v7` to avoid a Node 20 deprecation warning on runners.
+Phase 1 verification: GitHub Actions runs `50075914023` and `50076231984` passed both jobs. The second run used `checkout@v7`, `setup-go@v7`, and `setup-node@v7`.
 
 ## Implemented in Phase 1
 

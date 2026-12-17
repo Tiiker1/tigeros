@@ -4,7 +4,7 @@ TigerOS is a self-hostable, security-focused application hosting platform.
 
 It provides a Linux-based installation experience, a web control panel, a Go API, a Go node agent, an application runtime abstraction, and infrastructure for isolated application workloads. The first workload focus is Discord bots, but the platform is designed for generic applications from the beginning.
 
-> **Status: Phase 1 — development foundation.** The API currently provides health endpoints only. The agent and CLI are explicit "not implemented" stubs. No authentication, database, runtime, installer, or full dashboard functionality exists yet.
+> **Status: Phase 1 complete; Phase 2 — backend foundation is next.** The API currently provides health endpoints only. The agent and CLI are explicit "not implemented" stubs. No authentication, database, runtime, installer, or full dashboard functionality exists yet.
 
 The public repository is [Tiiker1/tigeros](https://github.com/Tiiker1/tigeros). The local folder name is historical.
 

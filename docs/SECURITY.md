@@ -1,6 +1,6 @@
 # TigerOS Security Architecture
 
-> Status: Phase 1 baseline. Controls below are requirements, not claims of implementation.
+> Status: Phase 2 baseline. Controls below are requirements, not claims of implementation.
 
 Phase 1 implementation note: the only network service is a read-only health API bound to `127.0.0.1:8080` by default. It has no authentication because it exposes no sensitive data. No storage, authentication, agent, runtime, or privileged operation exists yet.
 

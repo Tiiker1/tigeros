@@ -10,9 +10,9 @@
 
 ## Current phase
 
-**Phase 1 — Development foundation** is the current phase.
+**Phase 2 — Backend foundation** is the current phase.
 
-Phase 0 is complete. The repository now contains a minimal API health service and dashboard toolchain, but no functional hosting platform exists yet.
+Phases 0 and 1 are complete. The repository contains a minimal API health service and dashboard toolchain, but no functional hosting platform exists yet.
 
 ---
 
@@ -56,7 +56,7 @@ Implement:
 - CI for formatting, linting, build, and initial tests.
 - Initial unit tests.
 
-Implementation status: complete. GitHub Actions run `50075914023` passed both Backend and Dashboard jobs. Action versions were then updated to `checkout@v7`, `setup-go@v7`, and `setup-node@v7` to remove a Node 20 deprecation warning and re-verified in the following commit.
+Implementation status: complete. GitHub Actions runs `50075914023` and `50076231984` passed both Backend and Dashboard jobs. The second run used `checkout@v7`, `setup-go@v7`, and `setup-node@v7`, with no deprecation warning.
 
 Exit criteria:
 
