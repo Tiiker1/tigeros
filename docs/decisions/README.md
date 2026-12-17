@@ -23,3 +23,5 @@ Each decision should record:
 - [0008 — Shared installer artifacts](0008-installer-artifacts.md)
 - [0009 — Security defaults for workloads](0009-workload-security.md)
 - [0010 — Deferred infrastructure](0010-deferred-infrastructure.md)
+- [0011 — Go module and toolchain](0011-go-module-toolchain.md)
+- [0012 — Dashboard toolchain](0012-dashboard-toolchain.md)

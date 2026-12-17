@@ -4,7 +4,7 @@ TigerOS is a self-hostable, security-focused application hosting platform.
 
 It provides a Linux-based installation experience, a web control panel, a Go API, a Go node agent, an application runtime abstraction, and infrastructure for isolated application workloads. The first workload focus is Discord bots, but the platform is designed for generic applications from the beginning.
 
-> **Status: Phase 0 — architecture and planning. No runnable platform exists yet.**
+> **Status: Phase 1 — development foundation.** The API currently provides health endpoints only. The agent and CLI are explicit "not implemented" stubs. No authentication, database, runtime, installer, or full dashboard functionality exists yet.
 
 The public repository is [Tiiker1/tigeros](https://github.com/Tiiker1/tigeros). The local folder name is historical.
 
@@ -54,15 +54,18 @@ Standalone mode runs the control plane, PostgreSQL, node agent, runtime, and app
 ```text
 AGENTS.md                  Agent/contributor working rules
 README.md                  Project overview
-docs/                      Architecture, security, roadmap, decisions
-cmd/                       Future API, agent, and CLI entrypoints
-internal/                  Future control-plane modules
-web/dashboard/             Future React dashboard
-runtimes/                  Future runtime implementations and templates
-installer/                 Future Linux installer and ISO build
-infrastructure/            Future systemd/AppArmor/seccomp/nftables config
-deployments/               Future development/production deployment assets
-tests/                     Future unit, integration, security, and e2e tests
+go.mod                     Go module (github.com/Tiiker1/tigeros)
+.github/workflows/ci.yml   Formatting, lint, test, and build CI
+cmd/api/                   API entrypoint with /healthz and /readyz
+cmd/agent/                 Explicit not-implemented stub
+cmd/cli/                   Explicit not-implemented stub
+internal/                  Logging, health, and version foundations
+web/dashboard/             React + TypeScript + Vite + Tailwind dashboard
+runtimes/                  Reserved for future runtime adapters
+installer/                 Reserved for installer implementation
+infrastructure/            Reserved for systemd/AppArmor/seccomp/nftables config
+deployments/development/   Local PostgreSQL development environment
+tests/                     Reserved for future integration/security/e2e suites
 ```
 
 Placeholder directories are intentionally minimal. Empty modules will be added when their first real implementation exists.
@@ -77,13 +80,21 @@ Placeholder directories are intentionally minimal. Empty modules will be added w
 
 ## Current status
 
-Phase 0 foundation is in progress or complete according to git history. The following are **not implemented yet**:
+Phase 1 provides a reproducible toolchain and a minimal API:
 
-- API server and database schema
+- Go 1.27.5 module with structured JSON logging
+- `/healthz` and `/readyz` endpoints on `127.0.0.1:8080` by default
+- React/TypeScript/Vite/Tailwind dashboard that displays real API health
+- Local PostgreSQL development definition
+- CI for formatting, linting, tests, and builds
+
+The following are **not implemented yet**:
+
+- Database schema and API resource models
 - Authentication and RBAC
-- Node agent
+- Functional node agent
 - containerd integration
-- Web dashboard
+- Full dashboard pages and navigation
 - Application templates
 - Linux installer or ISO
 - Backup/update systems

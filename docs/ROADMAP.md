@@ -10,9 +10,9 @@
 
 ## Current phase
 
-**Phase 0 — Architecture and planning** is the current phase.
+**Phase 1 — Development foundation** is the current phase.
 
-No functional platform exists yet.
+Phase 0 is complete. The repository now contains a minimal API health service and dashboard toolchain, but no functional hosting platform exists yet.
 
 ---
 
@@ -56,11 +56,30 @@ Implement:
 - CI for formatting, linting, build, and initial tests.
 - Initial unit tests.
 
+Implementation status: complete locally; remote CI verification is recorded when the workflow finishes.
+
 Exit criteria:
 
 - New developer can reproduce the environment.
 - CI passes.
 - No functional platform behavior is claimed yet.
+
+Local verification performed on 2026-12-17:
+
+- `gofmt -l cmd internal`
+- `go vet ./cmd/... ./internal/...`
+- `go test ./cmd/... ./internal/...`
+- `go build ./cmd/... ./internal/...`
+- `npm ci`
+- `npm run lint`
+- `npm run format:check`
+- `npm run build`
+- Live API smoke test: `GET /healthz` returned HTTP 200 with a valid JSON body
+
+Not executed locally:
+
+- `go test ./cmd/... ./internal/... -race` — no C compiler available on the Windows host; CI runs it on Ubuntu.
+- `deployments/development/docker-compose.yml` — Docker was not available in the development environment.
 
 Target version: 0.1.0.
 

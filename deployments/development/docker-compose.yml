@@ -1,0 +1,21 @@
+name: tigeros-development
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${TIGEROS_DB_NAME:-tigeros_dev}
+      POSTGRES_USER: ${TIGEROS_DB_USER:-tigeros}
+      POSTGRES_PASSWORD: ${TIGEROS_DB_PASSWORD:-change-me-dev-only}
+    ports:
+      - "127.0.0.1:${TIGEROS_DB_PORT:-5432}:5432"
+    volumes:
+      - tigeros-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TIGEROS_DB_USER:-tigeros} -d ${TIGEROS_DB_NAME:-tigeros_dev}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  tigeros-postgres-data:

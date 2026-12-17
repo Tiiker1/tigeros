@@ -28,9 +28,9 @@ Do not assume a file or feature does not exist. Inspect the repository first.
 
 Work in the current roadmap phase. Do not implement future phases early unless explicitly requested.
 
-Current phase: **Phase 0 — architecture and planning**.
+Current phase: **Phase 1 — development foundation**.
 
-Phase 0 deliverables are documentation and repository structure only. Do not implement the API, dashboard, installer, runtime integration, or full database schema during Phase 0.
+Phase 1 deliverables are the Go module, basic commands, dashboard toolchain, local development configuration, structured logging, health endpoints, CI, linting, and initial tests. Do not implement authentication, database models, agent operations, runtime integration, installer logic, or full dashboard features during Phase 1.
 
 ## Engineering rules
 

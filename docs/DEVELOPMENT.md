@@ -1,75 +1,186 @@
 # TigerOS Development
 
-> Status: Phase 0. Detailed commands will be added when Phase 1 introduces the toolchain.
+> Status: Phase 1 — development foundation.
 
 ## Working rules
 
 Read `AGENTS.md` before making changes. Work only in the current roadmap phase unless explicitly instructed otherwise.
 
-Current phase: Phase 0 documentation and architecture.
+Current phase: Phase 1 development foundation. Do not add authentication, database models, agent operations, runtime integration, installer logic, or full dashboard features yet.
 
-## Prerequisites (planned)
+## Pinned toolchain
 
-Phase 1 is expected to require:
+| Tool | Version | Source |
+|---|---:|---|
+| Go | 1.27.5 | `go.mod` |
+| Node.js | 26.14.0 | `.nvmrc` |
+| npm | 11.21.3 | bundled with Node.js 26.14.0 |
+| React | 19.3.1 | `web/dashboard/package.json` |
+| Vite | 8.4.4 | `web/dashboard/package.json` |
+| TypeScript | 6.0.3 | `web/dashboard/package.json` |
+| Tailwind CSS | 4.3.5 | `web/dashboard/package.json` |
+| ESLint | 10.17.0 | `web/dashboard/package.json` |
+| Prettier | 3.10.3 | `web/dashboard/package.json` |
+| PostgreSQL | 17-alpine image | `deployments/development/docker-compose.yml` |
 
-- Go toolchain (version pinned during Phase 1).
-- Node.js and npm/pnpm (version pinned during Phase 1).
-- Docker or Podman for local PostgreSQL and disposable test environments.
+TypeScript is pinned to 6.0.3 because `typescript-eslint` 8.76.0 declares support for TypeScript `<6.1.0`; TypeScript 7 was intentionally not used.
+
+## Prerequisites
+
+- Go 1.27.5 available as `go`.
+- Node.js 26.14.0 and npm available as `node` and `npm`.
+- Docker with Compose for the local PostgreSQL service.
 - Git.
-- A Linux environment for security/runtime work. Windows may be used for editing and frontend work, but containerd, cgroups, AppArmor, seccomp, and installer validation require Linux.
 
-Exact versions will be pinned in Phase 1 and mirrored in CI.
+On this Windows development machine Go was installed to `C:\Program Files\Go\bin`; add that directory to `PATH` or invoke the binaries by full path.
 
-## Development principles
+A Linux environment is required later for containerd, cgroups v2, AppArmor, seccomp, and installer validation.
 
-1. Keep commits logical and tied to a phase/milestone.
-2. Keep the repository buildable.
-3. Add tests with behavior changes.
-4. Update documentation with behavior changes.
-5. Never commit secrets.
-6. Do not add dependencies without a clear need.
-7. Use established libraries for security-sensitive code.
-8. Do not create fake implementations.
-9. Do not claim untested functionality works.
+## Local configuration
 
-## Planned repository modules
+Copy the example environment file and adjust it if needed:
 
-```text
-cmd/api/                 Future API binary entrypoint
-cmd/agent/               Future node agent binary entrypoint
-cmd/cli/                 Future CLI binary entrypoint
-internal/                Future control-plane modules
-web/dashboard/           Future React/TypeScript dashboard
-runtimes/                Future runtime adapters and templates
-installer/               Future Linux installer and ISO build
-infrastructure/         Future systemd/AppArmor/seccomp/nftables configuration
-deployments/             Future development/production deployment assets
-tests/                   Future unit, integration, security, and e2e tests
+```powershell
+Copy-Item .env.example .env
 ```
 
-Do not create implementation files for these areas during Phase 0. Add directories/files when their first real implementation exists.
+`.env` is ignored by Git. The example contains development-only defaults, not production secrets.
 
-## Local environment (planned)
+Environment variables:
 
-Phase 1 will define:
+| Variable | Default | Purpose |
+|---|---|---|
+| `TIGEROS_API_ADDR` | `127.0.0.1:8080` | API listen address |
+| `TIGEROS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error` |
+| `TIGEROS_DB_HOST` | `127.0.0.1` | Reserved for Phase 2 |
+| `TIGEROS_DB_PORT` | `5432` | Local PostgreSQL port |
+| `TIGEROS_DB_NAME` | `tigeros_dev` | Local database name |
+| `TIGEROS_DB_USER` | `tigeros` | Local database user |
+| `TIGEROS_DB_PASSWORD` | `change-me-dev-only` | Local development password only |
 
-- Environment variable names and example file (`.env.example`).
-- Local PostgreSQL service.
-- API development command.
-- Dashboard development command.
-- Migration command.
-- Test commands.
-- Formatting/linting commands.
-- CI checks.
+The API does not connect to PostgreSQL yet. Database variables are reserved for Phase 2.
 
-No secrets or real credentials belong in example files.
+## Running the API
+
+```powershell
+go run ./cmd/api
+```
+
+Endpoints:
+
+- `GET /healthz`
+- `GET /readyz`
+
+Both return JSON with `status`, `service`, `version`, and `time`. They are read-only and do not inspect dependencies yet.
+
+The API binds to loopback by default and logs JSON to stdout. Use `Ctrl+C` for graceful shutdown.
+
+## Running the dashboard
+
+Terminal 1:
+
+```powershell
+go run ./cmd/api
+```
+
+Terminal 2:
+
+```powershell
+cd web/dashboard
+npm install
+npm run dev
+```
+
+Open the URL printed by Vite. The dashboard calls `/api/healthz`; Vite proxies `/api` to `http://127.0.0.1:8080`.
+
+The dashboard currently displays real API health and explicitly states that no hosting features are enabled. It contains no fake statistics.
+
+## Local PostgreSQL
+
+```powershell
+docker compose -f deployments/development/docker-compose.yml up -d
+docker compose -f deployments/development/docker-compose.yml ps
+docker compose -f deployments/development/docker-compose.yml down
+```
+
+PostgreSQL is bound to `127.0.0.1` only. The default password is development-only and must not be reused in production.
+
+Docker was not available in the Phase 1 development environment, so this compose file was not executed locally during Phase 1 verification.
+
+## Backend checks
+
+Use explicit package patterns so Go does not traverse `web/dashboard/node_modules`:
+
+```powershell
+gofmt -l cmd internal
+go vet ./cmd/... ./internal/...
+go test ./cmd/... ./internal/...
+go build ./cmd/... ./internal/...
+```
+
+To include the race detector (requires cgo and a C compiler):
+
+```powershell
+$env:CGO_ENABLED="1"
+go test ./cmd/... ./internal/... -race
+```
+
+The local Windows environment did not have `gcc`, so race-enabled tests were not executed locally. CI runs them on Ubuntu.
+
+## Dashboard checks
+
+```powershell
+cd web/dashboard
+npm ci
+npm run lint
+npm run format:check
+npm run build
+```
+
+Additional scripts:
+
+```powershell
+npm run dev
+npm run preview
+npm run lint:fix
+npm run format
+```
+
+## CI
+
+CI is defined in `.github/workflows/ci.yml`.
+
+- Backend job: formatting (`cmd` and `internal`), vet, race-enabled tests, build using explicit package patterns.
+- Dashboard job: `npm ci`, lint, formatting check, build.
+
+Remote CI status must be checked after pushing. A local pass does not replace a GitHub Actions pass.
+
+## Implemented in Phase 1
+
+- Go module `github.com/Tiiker1/tigeros`.
+- `cmd/api` with graceful shutdown and health endpoints.
+- `cmd/agent` and `cmd/cli` as explicit not-implemented stubs.
+- `internal/logging` structured JSON logger.
+- `internal/health` read-only health handler.
+- `internal/version` build version helper.
+- React/TypeScript/Vite/Tailwind dashboard foundation.
+- CI, linting, formatting, pinned versions, and initial unit tests.
+
+## Not implemented
+
+- Database connection, migrations, and models.
+- Authentication, sessions, and RBAC.
+- Agent registration, heartbeats, or operations.
+- Runtime integration.
+- Full dashboard navigation and management pages.
+- Storage, networking, backups, updates, installer, or ISO.
 
 ## Testing policy
 
-- **Unit tests:** individual modules.
-- **Integration tests:** API + database, agent + control plane, agent + runtime, deployments, lifecycle, storage.
-- **Security tests:** auth/authz bypass, privilege escalation, traversal, resource limits, network isolation, secret exposure, privilege restrictions.
-- **Installation tests:** disposable VMs for Debian, Ubuntu, Proxmox VM, bare metal/ISO where available, reinstall, upgrade, backup, restore, uninstall.
+- **Unit tests:** individual modules (initial tests added in Phase 1).
+- **Integration tests:** API + database, agent + control plane, agent + runtime, deployments, lifecycle, storage (Phase 2+).
+- **Security tests:** auth/authz bypass, privilege escalation, traversal, resource limits, network isolation, secret exposure, privilege restrictions (Phase 3+).
+- **Installation tests:** disposable VMs for Debian, Ubuntu, Proxmox VM, bare metal/ISO, reinstall, upgrade, backup, restore, uninstall (Phase 9+).
 
 Rules:
 
@@ -98,4 +209,4 @@ A task is done when:
 - No secrets are committed.
 - No fake or misleading implementation remains.
 - Security implications are explained.
-- Build/CI is green.
+- Build and CI are green.

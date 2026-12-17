@@ -19,6 +19,14 @@ __pycache__/
 .venv/
 venv/
 
+# Go build and test artifacts
+bin/
+*.test
+coverage.out
+
+# Frontend build output
+dist/
+
 # Editors / OS
 .vscode/
 .idea/
