@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: TigerOS API
+  version: 0.2.0-dev
+  description: Control plane API for the self-hosted TigerOS application hosting platform.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local development
+paths:
+  /healthz:
+    get:
+      summary: Liveness check
+      operationId: healthz
+      security: []
+      responses:
+        "200":
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "405":
+          description: Method not allowed
+  /readyz:
+    get:
+      summary: Readiness check including PostgreSQL connectivity
+      operationId: readyz
+      security: []
+      responses:
+        "200":
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+        "503":
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+  /api/v1/version:
+    get:
+      summary: API build version
+      operationId: version
+      security: []
+      responses:
+        "200":
+          description: Version information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResponse"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service, version, time]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: tigeros-api
+        version:
+          type: string
+          example: 0.2.0-dev
+        time:
+          type: string
+          format: date-time
+    ReadyResponse:
+      type: object
+      required: [status, service, version, database, time]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        service:
+          type: string
+        version:
+          type: string
+        database:
+          type: string
+          enum: [ok, unavailable]
+        time:
+          type: string
+          format: date-time
+    VersionResponse:
+      type: object
+      required: [service, version]
+      properties:
+        service:
+          type: string
+          example: tigeros-api
+        version:
+          type: string
+          example: 0.2.0-dev
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true

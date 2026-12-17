@@ -30,7 +30,7 @@ Work in the current roadmap phase. Do not implement future phases early unless e
 
 Current phase: **Phase 2 — backend foundation**.
 
-Phase 1 is complete. Phase 2 delivers the API server, PostgreSQL connection, versioned migrations, core models, centralized error handling, OpenAPI baseline, and API/database integration tests. Do not implement authentication, agent operations, runtime integration, installer logic, or full dashboard features during Phase 2 unless a later phase explicitly requires them.
+Phase 1 is complete. Phase 2 delivers the API server, PostgreSQL connection, versioned migrations, core models, centralized error handling, OpenAPI baseline, and API/database integration tests. Implementation is complete locally and awaiting CI verification. Do not implement authentication, agent operations, runtime integration, installer logic, or full dashboard features during Phase 2 unless a later phase explicitly requires them.
 
 ## Engineering rules
 

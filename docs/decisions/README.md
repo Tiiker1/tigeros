@@ -25,3 +25,5 @@ Each decision should record:
 - [0010 — Deferred infrastructure](0010-deferred-infrastructure.md)
 - [0011 — Go module and toolchain](0011-go-module-toolchain.md)
 - [0012 — Dashboard toolchain](0012-dashboard-toolchain.md)
+- [0013 — PostgreSQL driver and migrations](0013-database-driver-migrations.md)
+- [0014 — API error contract](0014-api-error-contract.md)

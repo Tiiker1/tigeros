@@ -1,4 +1,4 @@
-// Command api runs the TigerOS control plane API foundation.
+// Command api runs the TigerOS control plane API.
 package main
 
 import (
@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Tiiker1/tigeros/internal/health"
+	"github.com/Tiiker1/tigeros/internal/api"
+	"github.com/Tiiker1/tigeros/internal/config"
+	"github.com/Tiiker1/tigeros/internal/database"
 	"github.com/Tiiker1/tigeros/internal/logging"
 	"github.com/Tiiker1/tigeros/internal/version"
 )
-
-const serviceName = "tigeros-api"
 
 func main() {
 	if err := run(); err != nil {
@@ -26,34 +26,39 @@ func main() {
 }
 
 func run() error {
-	addr := envOrDefault("TIGEROS_API_ADDR", "127.0.0.1:8080")
-	logLevel := envOrDefault("TIGEROS_LOG_LEVEL", "info")
-
-	logger, err := logging.New(logLevel, serviceName, os.Stdout)
+	cfg, err := config.Load()
 	if err != nil {
-		return err
+		return fmt.Errorf("load config: %w", err)
 	}
 
-	healthHandler := health.Handler(logger, serviceName, version.String())
-	mux := http.NewServeMux()
-	mux.Handle("/healthz", healthHandler)
-	mux.Handle("/readyz", healthHandler)
-
-	server := &http.Server{
-		Addr:              addr,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
-		IdleTimeout:       60 * time.Second,
+	logger, err := logging.New(cfg.LogLevel, "tigeros-api", os.Stdout)
+	if err != nil {
+		return err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	db, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			logger.Warn("failed to close database", "error", closeErr)
+		}
+	}()
+
+	if err := database.MigrateUp(ctx, db); err != nil {
+		return fmt.Errorf("migrate database: %w", err)
+	}
+
+	handler := api.Handler(logger, db, version.String())
+	server := api.NewServer(logger, cfg.APIAddr, handler)
+
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Info("api listening", "addr", addr, "version", version.String())
+		logger.Info("api listening", "addr", cfg.APIAddr, "version", version.String())
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- fmt.Errorf("listen and serve: %w", err)
 			return
@@ -78,11 +83,4 @@ func run() error {
 		logger.Info("api stopped")
 		return nil
 	}
-}
-
-func envOrDefault(key, fallback string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return fallback
 }

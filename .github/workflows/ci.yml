@@ -12,6 +12,22 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tigeros_test
+          POSTGRES_USER: tigeros
+          POSTGRES_PASSWORD: tigeros
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tigeros -d tigeros_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TIGEROS_TEST_DATABASE_URL: postgres://tigeros:tigeros@localhost:5432/tigeros_test?sslmode=disable
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -23,16 +39,16 @@ jobs:
           cache: true
 
       - name: Check formatting
-        run: test -z "$(gofmt -l cmd internal)"
+        run: test -z "$(gofmt -l cmd internal tests)"
 
       - name: Vet
-        run: go vet ./cmd/... ./internal/...
+        run: go vet ./cmd/... ./internal/... ./tests/...
 
       - name: Test
-        run: go test ./cmd/... ./internal/... -race
+        run: go test ./cmd/... ./internal/... ./tests/... -race
 
       - name: Build
-        run: go build ./cmd/... ./internal/...
+        run: go build ./cmd/... ./internal/... ./tests/...
 
   frontend:
     name: Dashboard

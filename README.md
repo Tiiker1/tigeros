@@ -4,7 +4,7 @@ TigerOS is a self-hostable, security-focused application hosting platform.
 
 It provides a Linux-based installation experience, a web control panel, a Go API, a Go node agent, an application runtime abstraction, and infrastructure for isolated application workloads. The first workload focus is Discord bots, but the platform is designed for generic applications from the beginning.
 
-> **Status: Phase 1 complete; Phase 2 — backend foundation is next.** The API currently provides health endpoints only. The agent and CLI are explicit "not implemented" stubs. No authentication, database, runtime, installer, or full dashboard functionality exists yet.
+> **Status: Phase 2 implementation complete; verification pending.** PostgreSQL connection, migrations, core models, repositories, API error handling, and OpenAPI documentation now exist. Authentication, node agent operations, runtime integration, installer logic, and full dashboard functionality are still not implemented.
 
 The public repository is [Tiiker1/tigeros](https://github.com/Tiiker1/tigeros). The local folder name is historical.
 
@@ -56,16 +56,23 @@ AGENTS.md                  Agent/contributor working rules
 README.md                  Project overview
 go.mod                     Go module (github.com/Tiiker1/tigeros)
 .github/workflows/ci.yml   Formatting, lint, test, and build CI
-cmd/api/                   API entrypoint with /healthz and /readyz
+cmd/api/                   API entrypoint with health, readiness, and version routes
 cmd/agent/                 Explicit not-implemented stub
 cmd/cli/                   Explicit not-implemented stub
-internal/                  Logging, health, and version foundations
+internal/api/              HTTP router, request IDs, and server construction
+internal/apierror/         Centralized JSON error contract
+internal/config/           Environment configuration and validation
+internal/database/         PostgreSQL connection and embedded migrations
+internal/models/           Core resource records
+internal/repository/       Explicit SQL repositories for core records
+internal/{health,logging,id,version}/  Supporting foundations
 web/dashboard/             React + TypeScript + Vite + Tailwind dashboard
+docs/api/                  OpenAPI contract
 runtimes/                  Reserved for future runtime adapters
 installer/                 Reserved for installer implementation
 infrastructure/            Reserved for systemd/AppArmor/seccomp/nftables config
 deployments/development/   Local PostgreSQL development environment
-tests/                     Reserved for future integration/security/e2e suites
+tests/integration/         API and database integration tests
 ```
 
 Placeholder directories are intentionally minimal. Empty modules will be added when their first real implementation exists.
@@ -76,21 +83,25 @@ Placeholder directories are intentionally minimal. Empty modules will be added w
 - [Security](docs/SECURITY.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Development](docs/DEVELOPMENT.md)
+- [API](docs/API.md)
+- [Database](docs/DATABASE.md)
 - [Decision records](docs/decisions/)
 
 ## Current status
 
-Phase 1 provides a reproducible toolchain and a minimal API:
+Phase 2 adds the backend foundation:
 
-- Go 1.27.5 module with structured JSON logging
-- `/healthz` and `/readyz` endpoints on `127.0.0.1:8080` by default
+- Go 1.27.5 module with structured JSON logging and request IDs
+- `/healthz`, `/readyz`, and `/api/v1/version` endpoints on `127.0.0.1:8080` by default
+- PostgreSQL connection, validation, and embedded versioned migrations
+- User, application, node, deployment, and audit models with explicit SQL repositories
+- Centralized JSON error responses that do not expose internal causes
+- OpenAPI baseline and API/database integration tests
 - React/TypeScript/Vite/Tailwind dashboard that displays real API health
-- Local PostgreSQL development definition
-- CI for formatting, linting, tests, and builds
+- CI for formatting, vetting, race-enabled tests, database integration tests, linting, and builds
 
 The following are **not implemented yet**:
 
-- Database schema and API resource models
 - Authentication and RBAC
 - Functional node agent
 - containerd integration

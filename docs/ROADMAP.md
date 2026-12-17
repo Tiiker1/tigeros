@@ -97,11 +97,21 @@ Implement:
 - OpenAPI documentation baseline.
 - Tests for API/database integration.
 
+Implementation status: complete locally; remote CI verification pending.
+
 Exit criteria:
 
 - API boots against PostgreSQL.
 - Migrations apply cleanly.
 - Core models tested.
+
+Local verification performed on 2026-12-17:
+
+- `gofmt -l cmd internal tests`
+- `go vet ./cmd/... ./internal/... ./tests/...`
+- `go test ./cmd/... ./internal/... ./tests/...` (API and database integration tests skipped locally without `TIGEROS_TEST_DATABASE_URL`)
+- `go build ./cmd/... ./internal/... ./tests/...`
+- `npm ci`, `npm run lint`, `npm run format:check`, and `npm run build`.
 
 Target version: 0.2.0.
 

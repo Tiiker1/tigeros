@@ -1,12 +1,14 @@
 # TigerOS Development
 
-> Status: Phase 1 complete; Phase 2 — backend foundation is next.
+> Status: Phase 2 implementation complete; remote verification pending.
 
 ## Working rules
 
 Read `AGENTS.md` before making changes. Work only in the current roadmap phase unless explicitly instructed otherwise.
 
 Current phase: Phase 2 backend foundation. Phase 1 tooling and verification remain valid. Do not add authentication, agent operations, runtime integration, installer logic, or full dashboard features yet.
+
+Phase 2 adds PostgreSQL configuration, migrations, core models, repositories, API error handling, and OpenAPI documentation.
 
 ## Pinned toolchain
 
@@ -52,13 +54,16 @@ Environment variables:
 |---|---|---|
 | `TIGEROS_API_ADDR` | `127.0.0.1:8080` | API listen address |
 | `TIGEROS_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error` |
-| `TIGEROS_DB_HOST` | `127.0.0.1` | Reserved for Phase 2 |
+| `TIGEROS_DATABASE_URL` | unset | Full DSN; overrides the discrete database variables |
+| `TIGEROS_DB_HOST` | `127.0.0.1` | PostgreSQL host |
 | `TIGEROS_DB_PORT` | `5432` | Local PostgreSQL port |
 | `TIGEROS_DB_NAME` | `tigeros_dev` | Local database name |
 | `TIGEROS_DB_USER` | `tigeros` | Local database user |
 | `TIGEROS_DB_PASSWORD` | `change-me-dev-only` | Local development password only |
+| `TIGEROS_DB_SSLMODE` | `disable` | PostgreSQL SSL mode |
+| `TIGEROS_TEST_DATABASE_URL` | unset | Disposable database used by integration tests |
 
-The API does not connect to PostgreSQL yet. Database variables are reserved for Phase 2.
+The API connects to PostgreSQL on startup, applies pending migrations, and fails closed if the database is unavailable.
 
 ## Running the API
 
@@ -68,10 +73,11 @@ go run ./cmd/api
 
 Endpoints:
 
-- `GET /healthz`
-- `GET /readyz`
+- `GET /healthz` — liveness, no dependency checks
+- `GET /readyz` — checks PostgreSQL connectivity
+- `GET /api/v1/version` — service name and build version
 
-Both return JSON with `status`, `service`, `version`, and `time`. They are read-only and do not inspect dependencies yet.
+All responses include `X-Request-ID`. The API applies migrations before listening.
 
 The API binds to loopback by default and logs JSON to stdout. Use `Ctrl+C` for graceful shutdown.
 
@@ -103,26 +109,33 @@ docker compose -f deployments/development/docker-compose.yml ps
 docker compose -f deployments/development/docker-compose.yml down
 ```
 
-PostgreSQL is bound to `127.0.0.1` only. The default password is development-only and must not be reused in production.
+PostgreSQL is bound to `127.0.0.1` only. The compose file creates both `tigeros_dev` and a disposable `tigeros_test` database. The default password is development-only and must not be reused in production.
 
-Docker was not available in the Phase 1 development environment, so this compose file was not executed locally during Phase 1 verification.
+Docker was not available in the development environment, so this compose file was not executed locally. CI uses an equivalent disposable PostgreSQL service.
 
 ## Backend checks
 
 Use explicit package patterns so Go does not traverse `web/dashboard/node_modules`:
 
 ```powershell
-gofmt -l cmd internal
-go vet ./cmd/... ./internal/...
-go test ./cmd/... ./internal/...
-go build ./cmd/... ./internal/...
+gofmt -l cmd internal tests
+go vet ./cmd/... ./internal/... ./tests/...
+go test ./cmd/... ./internal/... ./tests/...
+go build ./cmd/... ./internal/... ./tests/...
+```
+
+To include integration tests locally, start the development PostgreSQL service and set a disposable database URL:
+
+```powershell
+$env:TIGEROS_TEST_DATABASE_URL="postgres://tigeros:change-me-dev-only@127.0.0.1:5432/tigeros_test?sslmode=disable"
+go test ./tests/integration/... -race
 ```
 
 To include the race detector (requires cgo and a C compiler):
 
 ```powershell
 $env:CGO_ENABLED="1"
-go test ./cmd/... ./internal/... -race
+go test ./cmd/... ./internal/... ./tests/... -race
 ```
 
 The local Windows environment did not have `gcc`, so race-enabled tests were not executed locally. CI runs them on Ubuntu.
@@ -150,7 +163,7 @@ npm run format
 
 CI is defined in `.github/workflows/ci.yml`.
 
-- Backend job: formatting (`cmd` and `internal`), vet, race-enabled tests, build using explicit package patterns.
+- Backend job: formatting (`cmd`, `internal`, and `tests`), vet, race-enabled tests, build using explicit package patterns. It provides a disposable PostgreSQL 17 service for integration tests.
 - Dashboard job: `npm ci`, lint, formatting check, build.
 
 Remote CI status must be checked after pushing. A local pass does not replace a GitHub Actions pass.
@@ -163,14 +176,22 @@ Phase 1 verification: GitHub Actions runs `50075914023` and `50076231984` passed
 - `cmd/api` with graceful shutdown and health endpoints.
 - `cmd/agent` and `cmd/cli` as explicit not-implemented stubs.
 - `internal/logging` structured JSON logger.
-- `internal/health` read-only health handler.
+- `internal/health` liveness/readiness handlers.
 - `internal/version` build version helper.
 - React/TypeScript/Vite/Tailwind dashboard foundation.
 - CI, linting, formatting, pinned versions, and initial unit tests.
 
+## Implemented in Phase 2
+
+- PostgreSQL connection configuration and startup connectivity check.
+- Embedded, versioned `up`/`down` SQL migrations with a ledger and advisory lock.
+- User, application, node, deployment, and audit models with repositories.
+- API router with `/api/v1/version`, request IDs, and centralized JSON error handling.
+- OpenAPI baseline in `docs/api/openapi.yaml`.
+- Repository integration tests against a disposable PostgreSQL database.
+
 ## Not implemented
 
-- Database connection, migrations, and models.
 - Authentication, sessions, and RBAC.
 - Agent registration, heartbeats, or operations.
 - Runtime integration.

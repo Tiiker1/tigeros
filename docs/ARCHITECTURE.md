@@ -2,7 +2,7 @@
 
 > Status: Phase 2 baseline. This document defines intended architecture and records current implementation status.
 
-Current implementation status: the API binary exposes only `/healthz` and `/readyz`; the agent and CLI binaries are explicit not-implemented stubs; the dashboard displays real API health; no database, authentication, runtime, storage, networking, installer, or distributed functionality exists yet.
+Current implementation status: the API binary exposes `/healthz`, `/readyz`, and `/api/v1/version`; it connects to PostgreSQL, applies embedded migrations on startup, and provides repositories for the core resource models. The agent and CLI binaries are explicit not-implemented stubs. The dashboard displays real API health. No authentication, runtime, storage, networking, installer, or distributed functionality exists yet.
 
 ## 1. Architectural principles
 
@@ -102,7 +102,7 @@ internal/
   backups/        Backup metadata and restore coordination
 ```
 
-These are future module boundaries; Phase 0 does not create implementation files blindly.
+These are future module boundaries. Phase 2 creates `config`, `id`, `database`, `models`, `repository`, `api`, and `apierror` packages only where the backend foundation requires them.
 
 ### API contract
 
@@ -394,7 +394,6 @@ Backups include PostgreSQL, application metadata, application data, platform con
 
 ## 15. Outstanding architectural decisions
 
-- Exact Go module path and repository package layout.
 - Identity/access model details: platform users vs customer tenants vs service accounts.
 - Password hashing library and session token format.
 - mTLS certificate authority and rotation mechanism.
@@ -413,10 +412,9 @@ These decisions must be resolved in decision records before or during the phase 
 
 This baseline was reviewed for contradictions against `README.md`, `SECURITY.md`, and `ROADMAP.md`:
 
-- Phase 0 is documentation-only; no implementation claims are made.
 - Discord is consistently described as a template/first workload, not the product scope.
 - The ISO and existing installer share artifacts.
 - Standalone is first; distributed is future.
-- PostgreSQL is required; Redis is explicitly deferred.
+- PostgreSQL is required and implemented for metadata and audit storage; Redis is explicitly deferred.
 - containerd is initial; gVisor/Firecracker are optional future backends.
 - Security constraints are requirements, not optional enhancements.
