@@ -10,9 +10,9 @@
 
 ## Current phase
 
-**Phase 2 — Backend foundation** is the current phase.
+**Phase 3 — Authentication and permissions** is the current phase.
 
-Phases 0 and 1 are complete. The repository contains a minimal API health service and dashboard toolchain, but no functional hosting platform exists yet.
+Phases 0-2 are complete. The repository contains a PostgreSQL-backed API foundation and dashboard toolchain, but no authenticated platform functionality exists yet.
 
 ---
 
@@ -97,13 +97,13 @@ Implement:
 - OpenAPI documentation baseline.
 - Tests for API/database integration.
 
-Implementation status: complete locally; remote CI verification pending.
+Implementation status: complete. GitHub Actions run `50082696271` passed both Backend and Dashboard jobs, including race-enabled API/database integration tests against PostgreSQL 17.
 
 Exit criteria:
 
-- API boots against PostgreSQL.
-- Migrations apply cleanly.
-- Core models tested.
+- API boots against PostgreSQL. Met in CI integration tests.
+- Migrations apply cleanly. Met in CI, including up, down, and re-apply.
+- Core models tested. Met in CI integration tests.
 
 Local verification performed on 2026-12-17:
 

@@ -1,6 +1,6 @@
 # TigerOS Security Architecture
 
-> Status: Phase 2 baseline. Controls below are requirements, not claims of implementation.
+> Status: Phase 3 baseline. Controls below are requirements, not claims of implementation.
 
 Phase 2 implementation note: the API is bound to `127.0.0.1:8080` by default and exposes health, readiness, and version endpoints. Those endpoints have no authentication because they expose no sensitive data. The API connects to PostgreSQL, applies migrations, and contains repositories for core records, but no resource endpoints are exposed. Authentication, agent operations, runtime integration, and privileged host operations do not exist yet.
 

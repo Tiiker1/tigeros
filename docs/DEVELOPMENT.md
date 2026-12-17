@@ -1,14 +1,14 @@
 # TigerOS Development
 
-> Status: Phase 2 implementation complete; remote verification pending.
+> Status: Phase 2 complete; Phase 3 — authentication and permissions is next.
 
 ## Working rules
 
 Read `AGENTS.md` before making changes. Work only in the current roadmap phase unless explicitly instructed otherwise.
 
-Current phase: Phase 2 backend foundation. Phase 1 tooling and verification remain valid. Do not add authentication, agent operations, runtime integration, installer logic, or full dashboard features yet.
+Current phase: Phase 3 authentication and permissions. Phases 0-2 tooling and verification remain valid. Do not add agent operations, runtime integration, installer logic, or full dashboard features yet.
 
-Phase 2 adds PostgreSQL configuration, migrations, core models, repositories, API error handling, and OpenAPI documentation.
+Phase 3 adds password hashing, sessions, secure cookies, CSRF protection, RBAC, initial administrator setup, login rate limiting, audit events, and security tests.
 
 ## Pinned toolchain
 
@@ -169,6 +169,8 @@ CI is defined in `.github/workflows/ci.yml`.
 Remote CI status must be checked after pushing. A local pass does not replace a GitHub Actions pass.
 
 Phase 1 verification: GitHub Actions runs `50075914023` and `50076231984` passed both jobs. The second run used `checkout@v7`, `setup-go@v7`, and `setup-node@v7`.
+
+Phase 2 verification: GitHub Actions run `50082696271` passed both jobs, including race-enabled API and database integration tests against PostgreSQL 17.
 
 ## Implemented in Phase 1
 
