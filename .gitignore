@@ -1,0 +1,52 @@
+# Local configuration and generated secrets (never commit)
+.env
+*.env.local
+*.pem
+*.key
+*.crt
+admin.env
+api.env
+/etc/
+
+# Local SQLite database files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Build and release artifacts
+/bin/
+/dist/
+/out/
+/build/
+*.exe
+*.test
+*.out
+*.deb
+*.iso
+*.tar.gz
+*.sha256
+SHA256SUMS
+
+# Go
+coverage.out
+coverage.html
+vendor/
+
+# Node / dashboard
+node_modules/
+web/dashboard/dist/
+web/dashboard/coverage/
+web/dashboard/.vite/
+
+# Editors and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# GitHub / agent local state
+.gh/

@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without leading v, e.g. 0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release artifacts
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/dashboard/package-lock.json
+
+      - name: Determine version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          [ -n "$VERSION" ] || { echo "version missing" >&2; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build Linux amd64 binary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist/package
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+            go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
+            -o dist/package/tigeros-api ./cmd/tigeros-api
+
+      - name: Build dashboard
+        working-directory: web/dashboard
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble release artifacts
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cp -a web/dashboard/dist dist/package/web
+          printf '%s\n' "$TAG" > dist/package/VERSION
+          mkdir -p dist/release
+          tar -czf dist/release/tigeros-linux-amd64.tar.gz -C dist package
+          cp dist/release/tigeros-linux-amd64.tar.gz \
+             "dist/release/tigeros-${TAG}-linux-amd64.tar.gz"
+          printf '%s\n' "$TAG" > dist/release/VERSION
+          cp install.sh dist/release/install.sh
+          (
+            cd dist/release
+            sha256sum install.sh VERSION tigeros-linux-amd64.tar.gz \
+              "tigeros-${TAG}-linux-amd64.tar.gz" > SHA256SUMS
+          )
+          ls -lh dist/release
+          cat dist/release/SHA256SUMS
+
+      - name: Create or update GitHub release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          TITLE="TigerOS ${TAG}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/* --clobber
+          else
+            gh release create "$TAG" dist/release/* \
+              --title "$TITLE" \
+              --generate-notes
+          fi

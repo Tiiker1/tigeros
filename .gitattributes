@@ -1,0 +1,2 @@
+# Always store and check out LF so shell scripts run on Ubuntu Server.
+* text=auto eol=lf
