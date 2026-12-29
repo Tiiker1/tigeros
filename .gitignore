@@ -2,31 +2,9 @@
 /tigeros
 /tigeros.exe
 *.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-*.test
-*.out
-
-# Go
-/bin/
-/dist/
-
-# Web
-web/node_modules/
-web/dist/
-web/.vite/
 
 # Local data
 /data/
-*.db
-*.db-journal
-*.db-shm
-*.db-wal
-.env
-.env.*
-!.env.example
 
 # OS/editor
 .DS_Store

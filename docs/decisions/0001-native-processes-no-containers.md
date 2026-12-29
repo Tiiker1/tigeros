@@ -1,45 +1,29 @@
-# Decision 0001: Run apps as native OS processes instead of containers
+# Decision 0001: Native OS processes for Node apps, no containers
 
 - Status: accepted
-- Date: 2026-12-29
+- Date: 2026-12-29 (updated same day to focus first release on Node.js apps)
 
 ## Problem
 
-TigerOS originally targeted Docker containers for user apps. For a home-first platform whose owner wants minimal third-party software, requiring Docker (a daemon, container runtime, networking stack, and image tooling) adds a large dependency to install, update, and secure.
-
-The owner asked to avoid Docker and preferably avoid similar container-daemon software altogether.
+TigerOS originally used Docker. For home use we want minimal third-party software — no Docker daemon, containerd, or Podman — and a setup simple enough to run and manage from a basic web dashboard.
 
 ## Alternatives considered
 
-1. **Docker / Podman / containerd**
-   - Pros: strong packaging and filesystem/network isolation, bundles app runtimes inside an image.
-   - Cons: requires external daemon/runtime software (Docker daemon + containerd + runc, or Podman + conmon, etc.). More moving parts and elevated privileges. Rejected by owner requirement.
-
-2. **Native Linux namespaces, cgroups, and chroot created directly by Go (no runtime binary)**
-   - Pros: container-like isolation using only Linux kernel features and Go syscalls.
-   - Cons: Linux-only, substantially more complex, requires root or user-namespace setup and rootfs preparation; harder to reason about security early on. Good candidate for *later* hardening on Linux, not the starting point.
-
-3. **WebAssembly sandbox (e.g. wazero)**
-   - Pros: strong sandbox, single Go library, no daemons.
-   - Cons: apps must be compiled to WASM; cannot run normal Python/Node Discord bots or arbitrary existing programs. Rejected as the general-purpose model.
-
-4. **Direct native OS processes via Go `os/exec`** (chosen)
-   - Pros: zero external runtime/daemon dependencies, standard library only, runs anything that runs as a program on the host, simple code, cross-platform, maps cleanly to per-node agents later.
-   - Cons: host must have required language runtimes installed; weaker filesystem/network/process isolation than containers; packaging is "bring your files/binaries" instead of images.
+1. **Docker / Podman / containerd:** bundles app runtimes and gives stronger isolation, but requires external daemon/runtime software and more moving parts. Rejected by owner preference.
+2. **Direct Linux namespaces/cgroups from Go (no runtime binary):** container-like isolation with only kernel syscalls, but Linux-only and much more complex to get right early. Deferred to later Linux hardening if needed.
+3. **Native OS child processes via Go `os/exec`:** zero external runtime daemons, standard library only, simple code, runs real Node.js apps directly. Weaker isolation than containers, which we accept for trusted home use.
 
 ## Decision
 
-Use direct OS child processes via Go's `os/exec` (`internal/runner`) as the execution model.
-
-Rules that follow:
-- Execute `command` argv directly — never via a shell.
-- Pass a minimal allowlist of host environment variables plus explicit app env vars.
-- Never return app `env` values in API responses.
-- Bind to `127.0.0.1` by default until auth exists.
-- Keep the process runner behind an interface/boundary so Linux-specific hardening (per-app non-root users, cgroups v2, mount/network namespaces via syscalls if ever needed) can be added for production without changing the API model.
+Run apps directly as native OS child processes:
+- Current focus: **Node.js** apps (`node <entry>` in the app's folder).
+- Future runtimes (Python etc.) plug in via a per-app `runtime` field and a small switch in `buildCommand`.
+- Never pass user input to a shell (`exec.Command("node", entry)`).
+- Pass a basic allowlist of OS env vars plus the app's own `env`.
+- Never return `env` values from API responses (`appView`).
+- Bind to `127.0.0.1` by default until auth is added.
 
 ## Consequences
 
-- Users run e.g. `python bot.py` or `./myserver` on machines where Python or the binary is installed.
-- Multi-node later can be a small TigerOS node agent per machine spawning local child processes, coordinated over HTTPS by a central TigerOS control plane.
-- Until per-app Unix users and resource limits are implemented, TigerOS is suitable only for trusted home workloads, run as a non-root user.
+- `node` must be installed on the host running TigerOS, and `npm install` must be run in the app folder beforehand.
+- Apps run as the TigerOS OS user and share its filesystem view. Suitable for trusted home workloads only until OS-level user/cgroup isolation is added.

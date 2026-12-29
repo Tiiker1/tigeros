@@ -1,98 +1,68 @@
-# TigerOS
+# 🐯 TigerOS
 
-TigerOS is a simple, self-hostable application hosting platform.
+A simple, self-hostable app host with a web dashboard.
 
-It is built for **home use first**: run it on your own machine or home server, start and manage your apps through an API (and later a web UI), and keep the system easy to understand.
+Built for **home use first** — run it on your own machine, open a web page, and manage your apps with buttons instead of config files.
 
-The same design should be able to grow later into production and multi-node setups without throwing everything away.
+## What it hosts
 
-## What it is for
+- **Right now:** Node.js apps (Discord bots, websites, APIs, background scripts).
+- **Later:** Python and other runtimes, plus production and multi-node support.
 
-- Discord bots
-- Small websites and APIs
-- Background workers
-- Any app that can run as a normal OS process
+## Run it
 
-## How apps run (no Docker)
-
-TigerOS does **not** use Docker, Podman, containerd, or Kubernetes.
-
-Apps run **directly as native OS processes**, started and managed by TigerOS using Go's standard library:
-
-- An app has a `command` (executable + arguments), an optional working directory (`work_dir`), and optional environment variables (`env`).
-- TigerOS executes the program **directly**, never through `sh -c` or `cmd /c`, so arguments are not interpreted as shell commands.
-- Environment values (like Discord tokens) are stored for the app but **never returned by the API**.
-- Stdout and stderr are captured into a bounded in-memory log buffer per app.
-
-### Consequences to know
-
-- **App runtimes must exist on the host.** If an app runs `python bot.py` or `node index.js`, Python or Node.js must be installed on the machine running TigerOS (and on `PATH`). Compiled binaries (Go, Rust, C++) run directly with no extra runtime.
-- **Isolation is weaker than containers or VMs.** Today apps run as child processes of the TigerOS user with shared filesystem visibility. Run TigerOS as a normal user, not root/Administrator, and only host apps you trust on a home machine. Linux user isolation and cgroup limits are planned before serious production or multi-tenant use.
-
-## Current status
-
-Fresh restart. Not production-ready.
-
-**Working now:**
-- Single Go binary (`cmd/tigeros`) serving a JSON API
-- Create/list/get/delete apps
-- Start/stop apps as real child processes
-- Automatic status update when a process crashes or exits on its own (non-zero exit -> `error`)
-- Per-app stdout/stderr logs via API
-- Graceful shutdown (stops running child processes when TigerOS stops)
-
-**Not implemented yet:**
-- Persistent storage (currently in-memory; app definitions are lost on restart)
-- Authentication / TLS (binds to `127.0.0.1:8080` by default)
-- Auto-restart policies, CPU/RAM limits, non-root per-app user isolation
-- Web UI
-- Multi-node support
-
-## Design goals
-
-- Simple to run at home
-- Minimal third-party software: **no container runtime or external daemons required**
-- Go standard library wherever practical
-- Easy to read and modify
-- Safe defaults (localhost bind by default, no shell execution, secrets hidden from responses)
-- Expandable later to production and multi-node setups
-
-## Running TigerOS
-
-Requirements: **Go 1.25+** (and whatever runtimes your apps themselves need, e.g. Python or Node.js). No Docker needed.
+Requirements:
+- **Node.js** installed and on `PATH` (this is what runs your apps)
+- **Go 1.25+** to build/run TigerOS (no npm build step, no Docker, no external daemons, zero third-party Go packages)
 
 ```bash
 go run ./cmd/tigeros
 ```
 
-Default listen address is `127.0.0.1:8080`. Override with `TIGEROS_ADDR` (e.g. `TIGEROS_ADDR=0.0.0.0:8080` on a trusted LAN — currently no auth, so only do this on a network you trust).
+Open **http://localhost:8080** in your browser.
 
-### Example API usage
+To build a standalone binary:
 
 ```bash
-# Create an app (python must be installed on PATH)
-curl -X POST http://127.0.0.1:8080/api/apps \
-  -H "Content-Type: application/json" \
-  -d '{"name":"my-bot","command":["python","bot.py"],"work_dir":"/path/to/bot","env":{"DISCORD_TOKEN":"your-token"}}'
-
-# Start, stop, logs
-curl -X POST http://127.0.0.1:8080/api/apps/<id>/start
-curl -X POST http://127.0.0.1:8080/api/apps/<id>/stop
-curl http://127.0.0.1:8080/api/apps/<id>/logs
+go build -o tigeros ./cmd/tigeros   # Windows: go build -o tigeros.exe ./cmd/tigeros
+./tigeros
 ```
 
-## API endpoints
+## How to host a Node app
 
-| Method | Path | Description |
+1. Put your Node app in a folder (for example `/home/me/bots/my-bot` or `C:\bots\my-bot`).
+2. If it uses packages like `discord.js`, run `npm install` in that folder once.
+3. In the TigerOS dashboard, click **+ New app**:
+   - **App name:** e.g. `my-bot`
+   - **Folder path:** the folder above
+   - **Entry file:** e.g. `index.js` (defaults to `index.js`)
+   - **Environment variables:** one `KEY=VALUE` per line, e.g. `DISCORD_TOKEN=...`
+4. Click **Start**. Use **Logs** to watch stdout/stderr live.
+
+TigerOS runs `node <entry>` inside that folder as a normal OS child process. It does **not** use Docker or any container runtime, and never runs your input through a shell.
+
+## Current behavior & limits (honest list)
+
+- App definitions are saved in `data/apps.json` so they survive TigerOS restarts. (Apps are **not** auto-started on boot yet.)
+- Env values (like bot tokens) are saved in `data/apps.json` (`0600` permissions on Linux/macOS; normal user-folder permissions on Windows) and are **never returned by the API or shown in the dashboard**.
+- Logs are kept in memory (last ~64 KiB per app) and clear when TigerOS restarts.
+- Closing TigerOS cleanly stops running apps. Even if TigerOS crashes or is force-killed on Windows, child apps are cleaned up automatically (Windows Job Objects); on Linux apps run in their own process group.
+- Apps run as the same OS user as TigerOS, so isolation is basic — run it for apps **you trust** on your home machine, not strangers' code.
+- **No login/password yet.** TigerOS listens on `127.0.0.1:8080` (localhost only) by default. Only set `TIGEROS_ADDR=0.0.0.0:8080` if you trust everyone on your network.
+
+## Environment settings
+
+| Variable | Default | Meaning |
 |---|---|---|
-| `GET` | `/api/health` | Health check |
-| `GET` | `/api/apps` | List apps |
-| `POST` | `/api/apps` | Create app (`name`, `command`, optional `work_dir`, `env`) |
-| `GET` | `/api/apps/{id}` | Get app |
-| `DELETE` | `/api/apps/{id}` | Stop (if running) and delete app |
-| `POST` | `/api/apps/{id}/start` | Start app process |
-| `POST` | `/api/apps/{id}/stop` | Stop app process |
-| `GET` | `/api/apps/{id}/logs` | Recent stdout/stderr logs |
+| `TIGEROS_ADDR` | `127.0.0.1:8080` | Address the dashboard/API listens on |
+| `TIGEROS_DATA_DIR` | `data` | Folder where `apps.json` is saved |
+
+## Adding Python later
+
+Each app already has a `runtime` field (`"node"` today). Adding Python later means:
+1. Allow `"python"` in validation (`internal/server/server.go`).
+2. Add a `case "python":` in `buildCommand` (`internal/server/app.go`) that runs `python <entry>`.
+3. Let the dashboard pick runtime when creating an app.
 
 ## Development checks
 
@@ -100,15 +70,4 @@ curl http://127.0.0.1:8080/api/apps/<id>/logs
 go test ./...
 go vet ./...
 go build ./...
-```
-
-## Project layout
-
-```
-cmd/tigeros/      - program entrypoint
-internal/app/     - app model and validation
-internal/runner/  - OS child process execution and log capture
-internal/server/  - HTTP API
-internal/store/   - app storage interface (in-memory implementation now)
-docs/             - architecture and decision records
 ```

@@ -5,153 +5,201 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	"tigeros/internal/app"
-	"tigeros/internal/runner"
-	"tigeros/internal/store"
 )
 
-func TestMain(m *testing.M) {
-	if os.Getenv("GO_TIGEROS_SERVER_HELPER") == "1" {
-		runServerHelper()
-		os.Exit(0)
-	}
-	os.Exit(m.Run())
-}
-
-func runServerHelper() {
-	for _, a := range os.Args {
-		if a == "--sleep" {
-			time.Sleep(30 * time.Second)
-			return
-		}
-	}
-	println("pid alive")
-}
-
-func newTestServer(t *testing.T) (*Server, *runner.Runner) {
+func newTestServer(t *testing.T) *Server {
 	t.Helper()
-	st := store.NewMemory()
-	rn := runner.New(nil)
-	srv := New(st, rn)
-	rn.SetOnExit(srv.HandleExit)
-	t.Cleanup(rn.StopAll)
-	return srv, rn
+	s, err := New(filepath.Join(t.TempDir(), "data"))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(s.Close)
+	return s
 }
 
-func doReq(srv *Server, method, path string, body string) *httptest.ResponseRecorder {
+func doReq(s *Server, method, path, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	w := httptest.NewRecorder()
-	srv.ServeHTTP(w, req)
+	s.ServeHTTP(w, req)
 	return w
 }
 
-func TestHealth(t *testing.T) {
-	srv, _ := newTestServer(t)
-	w := doReq(srv, http.MethodGet, "/api/health", "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("status=%d want %d", w.Code, http.StatusOK)
+func TestDashboardServed(t *testing.T) {
+	s := newTestServer(t)
+	w := doReq(s, http.MethodGet, "/", "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "TigerOS") {
+		t.Fatalf("dashboard status=%d", w.Code)
 	}
-}
-
-func TestCreateAppHidesEnvAndDeletes(t *testing.T) {
-	srv, _ := newTestServer(t)
-
-	w := doReq(srv, http.MethodPost, "/api/apps", `{"name":"my-bot","command":["echo","hi"],"env":{"TOKEN":"secret-token-value"}}`)
-	if w.Code != http.StatusCreated {
-		t.Fatalf("create status=%d body=%s", w.Code, w.Body.String())
-	}
-	if strings.Contains(w.Body.String(), "secret-token-value") {
-		t.Fatalf("env value leaked in API response: %s", w.Body.String())
-	}
-
-	var created app.App
-	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if created.ID == "" || created.Name != "my-bot" || created.Status != app.StatusStopped {
-		t.Fatalf("unexpected app: %+v", created)
-	}
-
-	w = doReq(srv, http.MethodGet, "/api/apps/"+created.ID, "")
-	if w.Code != http.StatusOK {
-		t.Fatalf("get status=%d", w.Code)
-	}
-	if strings.Contains(w.Body.String(), "secret-token-value") {
-		t.Fatalf("env leaked on GET: %s", w.Body.String())
-	}
-
-	w = doReq(srv, http.MethodDelete, "/api/apps/"+created.ID, "")
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("delete status=%d", w.Code)
-	}
-	w = doReq(srv, http.MethodGet, "/api/apps/"+created.ID, "")
+	w = doReq(s, http.MethodGet, "/does-not-exist", "")
 	if w.Code != http.StatusNotFound {
-		t.Fatalf("get after delete status=%d want 404", w.Code)
+		t.Fatalf("expected 404, got %d", w.Code)
 	}
 }
 
-func TestStartStopAndLogs(t *testing.T) {
-	srv, _ := newTestServer(t)
+func TestCreateValidation(t *testing.T) {
+	s := newTestServer(t)
+	for _, body := range []string{
+		`{}`,
+		`{"name":"x","dir":"/nonexistent-folder-xyz-123"}`,
+		`{"name":"x","dir":` + dirJSON(t) + `,"entry":"../escape.js"}`,
+		`{"name":"x","dir":` + dirJSON(t) + `,"runtime":"docker"}`,
+		`not-json`,
+	} {
+		w := doReq(s, http.MethodPost, "/api/apps", body)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("body=%s got status=%d want 400", body, w.Code)
+		}
+	}
+}
 
-	body, _ := json.Marshal(app.CreateAppRequest{
-		Name: "sleeper",
-		Command: []string{
-			os.Args[0], "-test.run=^$", "--sleep",
-		},
-		Env: map[string]string{"GO_TIGEROS_SERVER_HELPER": "1"},
-	})
-	w := doReq(srv, http.MethodPost, "/api/apps", string(body))
+func dirJSON(t *testing.T) string {
+	t.Helper()
+	b, _ := json.Marshal(t.TempDir())
+	return string(b)
+}
+
+func TestNodeAppLifecycleAndPersistence(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node not installed; skipping real Node process test")
+	}
+
+	dataDir := filepath.Join(t.TempDir(), "data")
+	s, err := New(dataDir)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer s.Close()
+
+	appDir := t.TempDir()
+	js := `console.log("TOKEN=" + process.env.MY_TOKEN); setInterval(() => {}, 1000);`
+	if err := os.WriteFile(filepath.Join(appDir, "bot.js"), []byte(js), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	createBody := `{"name":"my-bot","dir":` + jsonString(appDir) + `,"entry":"bot.js","env":{"MY_TOKEN":"secret-token-999"}}`
+	w := doReq(s, http.MethodPost, "/api/apps", createBody)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("create status=%d body=%s", w.Code, w.Body.String())
 	}
-	var a app.App
-	_ = json.Unmarshal(w.Body.Bytes(), &a)
+	if strings.Contains(w.Body.String(), "secret-token-999") {
+		t.Fatalf("env secret leaked in response: %s", w.Body.String())
+	}
+	var created appView
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Runtime != "node" || created.Entry != "bot.js" || created.Running {
+		t.Fatalf("unexpected created view: %+v", created)
+	}
 
-	w = doReq(srv, http.MethodPost, "/api/apps/"+a.ID+"/start", "")
+	// Reload from disk into a new instance; definition persists, process is stopped.
+	s2, err := New(dataDir)
+	if err != nil {
+		t.Fatalf("reload New: %v", err)
+	}
+	w2 := doReq(s2, http.MethodGet, "/api/apps", "")
+	if w2.Code != http.StatusOK || !strings.Contains(w2.Body.String(), `"id":"`+created.ID+`"`) {
+		t.Fatalf("persisted app missing after reload: %s", w2.Body.String())
+	}
+	if strings.Contains(w2.Body.String(), "secret-token-999") {
+		t.Fatalf("env secret leaked in list after reload")
+	}
+	s2.Close()
+
+	// Start
+	w = doReq(s, http.MethodPost, "/api/apps/"+created.ID+"/start", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("start status=%d body=%s", w.Code, w.Body.String())
 	}
-	var started app.App
-	_ = json.Unmarshal(w.Body.Bytes(), &started)
-	if started.Status != app.StatusRunning {
-		t.Fatalf("status=%q want running", started.Status)
+
+	// Logs eventually show env value
+	deadline := time.Now().Add(8 * time.Second)
+	seen := false
+	for time.Now().Before(deadline) {
+		w = doReq(s, http.MethodGet, "/api/apps/"+created.ID+"/logs", "")
+		if strings.Contains(w.Body.String(), "TOKEN=secret-token-999") {
+			seen = true
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !seen {
+		t.Fatal("expected app output in logs before timeout")
 	}
 
-	// Starting again conflicts.
-	w = doReq(srv, http.MethodPost, "/api/apps/"+a.ID+"/start", "")
+	// Starting again -> 409
+	w = doReq(s, http.MethodPost, "/api/apps/"+created.ID+"/start", "")
 	if w.Code != http.StatusConflict {
 		t.Fatalf("second start status=%d want 409", w.Code)
 	}
 
-	w = doReq(srv, http.MethodPost, "/api/apps/"+a.ID+"/stop", "")
+	// Stop
+	w = doReq(s, http.MethodPost, "/api/apps/"+created.ID+"/stop", "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("stop status=%d body=%s", w.Code, w.Body.String())
 	}
-	var stopped app.App
+	var stopped appView
 	_ = json.Unmarshal(w.Body.Bytes(), &stopped)
-	if stopped.Status != app.StatusStopped {
-		t.Fatalf("status=%q want stopped", stopped.Status)
+	if stopped.Running {
+		t.Fatal("app should be stopped after /stop")
+	}
+
+	// Delete
+	w = doReq(s, http.MethodDelete, "/api/apps/"+created.ID, "")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("delete status=%d", w.Code)
+	}
+	w = doReq(s, http.MethodGet, "/api/apps", "")
+	if strings.TrimSpace(w.Body.String()) != "[]" {
+		t.Fatalf("expected empty app list, got %s", w.Body.String())
 	}
 }
 
-func TestCreateAppValidation(t *testing.T) {
-	srv, _ := newTestServer(t)
-	tests := []string{
-		`{}`,
-		`{"name":"","command":["echo"]}`,
-		`{"name":"x","command":[]}`,
-		`{"name":"x","command":[""]}`,
-		`not-json`,
-		`{"name":"x","command":["echo"],"docker_image":"x"}`,
+func TestCrashedAppShowsNotRunning(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node not installed")
 	}
-	for _, body := range tests {
-		w := doReq(srv, http.MethodPost, "/api/apps", body)
-		if w.Code != http.StatusBadRequest {
-			t.Fatalf("body=%s status=%d want 400", body, w.Code)
+	s := newTestServer(t)
+	appDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(appDir, "index.js"), []byte(`console.log("bye"); process.exit(1);`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	w := doReq(s, http.MethodPost, "/api/apps", `{"name":"crasher","dir":`+jsonString(appDir)+`}`)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status=%d body=%s", w.Code, w.Body.String())
+	}
+	var a appView
+	_ = json.Unmarshal(w.Body.Bytes(), &a)
+
+	w = doReq(s, http.MethodPost, "/api/apps/"+a.ID+"/start", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("start status=%d body=%s", w.Code, w.Body.String())
+	}
+
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		w = doReq(s, http.MethodGet, "/api/apps", "")
+		var list []appView
+		_ = json.Unmarshal(w.Body.Bytes(), &list)
+		if len(list) == 1 && !list[0].Running {
+			w = doReq(s, http.MethodGet, "/api/apps/"+a.ID+"/logs", "")
+			if !strings.Contains(w.Body.String(), "bye") {
+				t.Fatalf("expected app log output, got %s", w.Body.String())
+			}
+			return
 		}
+		time.Sleep(100 * time.Millisecond)
 	}
+	t.Fatal("crashed app still reported running")
+}
+
+func jsonString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

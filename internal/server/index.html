@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>TigerOS</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; }
+  .sub { color: #8b949e; font-size: 14px; margin-bottom: 24px; }
+  button {
+    font: inherit; font-size: 13px; font-weight: 500;
+    border: 1px solid #30363d; background: #21262d; color: #e6edf3;
+    padding: 6px 12px; border-radius: 6px; cursor: pointer;
+  }
+  button:hover { background: #30363d; }
+  button.primary { background: #238636; border-color: #2ea043; color: #fff; }
+  button.primary:hover { background: #2ea043; }
+  button.danger { color: #ff7b72; }
+  button.danger:hover { background: #3d1418; border-color: #f85149; }
+  button:disabled { opacity: .5; cursor: default; }
+  .panel, .card {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 8px; margin-bottom: 16px;
+  }
+  .panel { padding: 20px; margin-bottom: 24px; }
+  .panel h2 { margin: 0 0 16px; font-size: 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 4px; }
+  input, textarea {
+    width: 100%; font: inherit; font-size: 14px;
+    background: #0d1117; color: #e6edf3;
+    border: 1px solid #30363d; border-radius: 6px; padding: 8px 10px;
+  }
+  input:focus, textarea:focus { outline: none; border-color: #58a6ff; }
+  textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; resize: vertical; }
+  .hint { font-size: 12px; color: #8b949e; margin-top: 10px; }
+  .card { overflow: hidden; }
+  .card-top { padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .app-title { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #6e7681; display: inline-block; }
+  .dot.on { background: #3fb950; box-shadow: 0 0 8px rgba(63,185,80,.5); }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #21262d; color: #adbac7; border: 1px solid #30363d; }
+  .meta { font-size: 12px; color: #8b949e; margin-top: 4px; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  pre.logs {
+    margin: 0; padding: 14px 18px; background: #010409; border-top: 1px solid #30363d;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px;
+    max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: #adbac7;
+  }
+  .empty { text-align: center; padding: 48px 20px; color: #8b949e; }
+  .err { background: #3d1418; border: 1px solid #f85149; color: #ffb3ad; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; display: none; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">🐯 TigerOS</div>
+    <button class="primary" id="toggleForm">+ New app</button>
+  </header>
+  <div class="sub">Simple home hosting for Node.js apps.</div>
+
+  <div class="err" id="err"></div>
+
+  <section class="panel" id="formPanel" style="display:none">
+    <h2>Add a Node.js app</h2>
+    <form id="addForm">
+      <div class="grid">
+        <div>
+          <label for="name">App name</label>
+          <input id="name" required placeholder="my-discord-bot">
+        </div>
+        <div>
+          <label for="entry">Entry file (inside folder)</label>
+          <input id="entry" placeholder="index.js">
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label for="dir">Folder path on this machine</label>
+        <input id="dir" required placeholder="/home/me/bots/my-discord-bot">
+      </div>
+      <div style="margin-top:12px">
+        <label for="env">Environment variables (KEY=VALUE per line, hidden after saving)</label>
+        <textarea id="env" rows="3" placeholder="DISCORD_TOKEN=your-token-here&#10;PORT=3000"></textarea>
+      </div>
+      <div class="hint">Tip: run <code>npm install</code> in the app's folder first if it uses packages like <code>discord.js</code>.</div>
+      <div style="margin-top:16px; display:flex; gap:8px">
+        <button type="submit" class="primary">Create app</button>
+        <button type="button" id="cancelForm">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <div id="apps"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let openLogs = new Set();
+let busy = new Set();
+
+function showErr(msg) {
+  const el = $('err');
+  if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.textContent = msg; el.style.display = 'block';
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+function parseEnv(text) {
+  const env = {};
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const i = t.indexOf('=');
+    if (i < 1) throw new Error('Bad env line (expected KEY=VALUE): ' + t);
+    env[t.slice(0, i).trim()] = t.slice(i + 1);
+  }
+  return env;
+}
+
+$('toggleForm').onclick = () => {
+  const p = $('formPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+};
+$('cancelForm').onclick = () => { $('formPanel').style.display = 'none'; };
+
+$('addForm').onsubmit = async e => {
+  e.preventDefault();
+  showErr('');
+  try {
+    const env = parseEnv($('env').value);
+    await api('/api/apps', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: $('name').value, dir: $('dir').value, entry: $('entry').value, env })
+    });
+    $('name').value = ''; $('dir').value = ''; $('entry').value = ''; $('env').value = '';
+    $('formPanel').style.display = 'none';
+    refresh();
+  } catch (err) { showErr(err.message); }
+};
+
+async function action(id, act) {
+  showErr('');
+  busy.add(id);
+  renderButtonsState();
+  try {
+    await api(`/api/apps/${id}/${act}`, { method: 'POST' });
+  } catch (err) { showErr(err.message); }
+  busy.delete(id);
+  await refresh();
+}
+
+async function removeApp(id, name) {
+  if (!confirm(`Delete app "${name}" from TigerOS?\n(Your files on disk are not deleted.)`)) return;
+  showErr('');
+  try {
+    await api(`/api/apps/${id}`, { method: 'DELETE' });
+    openLogs.delete(id);
+    refresh();
+  } catch (err) { showErr(err.message); }
+}
+
+function toggleLogs(id) {
+  if (openLogs.has(id)) openLogs.delete(id); else openLogs.add(id);
+  refresh();
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+let lastApps = [];
+function renderButtonsState() { render(lastApps); }
+
+function render(apps) {
+  lastApps = apps;
+  const root = $('apps');
+  if (!apps.length) {
+    root.innerHTML = '<div class="panel empty">No apps yet. Click <b>+ New app</b> to host a Node.js app.</div>';
+    return;
+  }
+  root.innerHTML = apps.map(a => `
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <div class="app-title">
+            <span class="dot ${a.running ? 'on' : ''}"></span>
+            <span>${esc(a.name)}</span>
+            <span class="pill">${esc(a.runtime)}</span>
+            <span class="pill">${a.running ? 'running' : 'stopped'}</span>
+          </div>
+          <div class="meta">${esc(a.entry)} in ${esc(a.dir)}</div>
+        </div>
+        <div class="actions">
+          <button class="primary" data-act="start" data-id="${esc(a.id)}" ${a.running || busy.has(a.id) ? 'disabled' : ''}>Start</button>
+          <button data-act="stop" data-id="${esc(a.id)}" ${!a.running || busy.has(a.id) ? 'disabled' : ''}>Stop</button>
+          <button data-act="logs" data-id="${esc(a.id)}">${openLogs.has(a.id) ? 'Hide logs' : 'Logs'}</button>
+          <button class="danger" data-act="delete" data-id="${esc(a.id)}" data-name="${esc(a.name)}">Delete</button>
+        </div>
+      </div>
+      ${openLogs.has(a.id) ? `<pre class="logs" id="logs-${esc(a.id)}">Loading…</pre>` : ''}
+    </div>
+  `).join('');
+
+  root.querySelectorAll('button[data-act]').forEach(btn => {
+    const id = btn.dataset.id, act = btn.dataset.act;
+    btn.onclick = () => {
+      if (act === 'logs') toggleLogs(id);
+      else if (act === 'delete') removeApp(id, btn.dataset.name);
+      else action(id, act);
+    };
+  });
+}
+
+async function loadOpenLogs() {
+  for (const id of openLogs) {
+    const pre = document.getElementById('logs-' + id);
+    if (!pre) continue;
+    try {
+      const d = await api(`/api/apps/${id}/logs`);
+      const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+      pre.textContent = d.logs || '(no output yet)';
+      if (atBottom) pre.scrollTop = pre.scrollHeight;
+    } catch (e) {
+      pre.textContent = e.message;
+    }
+  }
+}
+
+async function refresh() {
+  try {
+    const apps = await api('/api/apps');
+    render(apps);
+    await loadOpenLogs();
+  } catch (err) { showErr('Cannot reach TigerOS: ' + err.message); }
+}
+
+refresh();
+setInterval(refresh, 3000);
+setInterval(loadOpenLogs, 1500);
+</script>
+</body>
+</html>
