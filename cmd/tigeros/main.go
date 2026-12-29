@@ -10,17 +10,22 @@ import (
 	"syscall"
 	"time"
 
+	"tigeros/internal/runner"
 	"tigeros/internal/server"
 	"tigeros/internal/store"
 )
 
 func main() {
-	addr := env("TIGEROS_ADDR", ":8080")
+	addr := env("TIGEROS_ADDR", "127.0.0.1:8080")
 
 	st := store.NewMemory()
 	defer func() { _ = st.Close() }()
 
-	srv := server.New(st)
+	rn := runner.New(nil)
+	srv := server.New(st, rn)
+	rn.SetOnExit(srv.HandleExit)
+	defer rn.StopAll()
+
 	httpSrv := &http.Server{
 		Addr:              addr,
 		Handler:           srv,

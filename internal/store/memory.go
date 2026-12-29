@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"tigeros/internal/app"
 )
@@ -47,6 +48,19 @@ func (m *Memory) CreateApp(_ context.Context, a app.App) (app.App, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.apps[a.ID] = a
+	return a, nil
+}
+
+func (m *Memory) SetAppStatus(_ context.Context, id string, status app.Status) (app.App, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.apps[id]
+	if !ok {
+		return app.App{}, ErrNotFound
+	}
+	a.Status = status
+	a.UpdatedAt = time.Now().UTC()
+	m.apps[id] = a
 	return a, nil
 }
 
